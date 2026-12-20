@@ -28,6 +28,35 @@ const EMPTY_DRAFT: CupDraft = {
 
 const NAME_KEY = 'sunlit_mp_name_v1';
 const APRON_KEY = 'sunlit_mp_apron_v1';
+const SESSION_KEY = 'sunlit_mp_session_v1';
+
+function readStoredSession(): { code: string | null; playerId: string | null } {
+  if (typeof window === 'undefined') return { code: null, playerId: null };
+  try {
+    const raw = window.sessionStorage.getItem(SESSION_KEY);
+    if (!raw) return { code: null, playerId: null };
+    const parsed = JSON.parse(raw) as { code?: unknown; playerId?: unknown };
+    if (typeof parsed.code === 'string' && typeof parsed.playerId === 'string') {
+      return { code: parsed.code, playerId: parsed.playerId };
+    }
+  } catch {
+    // Ignore storage read errors
+  }
+  return { code: null, playerId: null };
+}
+
+function writeStoredSession(code: string | null, playerId: string | null) {
+  if (typeof window === 'undefined') return;
+  try {
+    if (code && playerId) {
+      window.sessionStorage.setItem(SESSION_KEY, JSON.stringify({ code, playerId }));
+    } else {
+      window.sessionStorage.removeItem(SESSION_KEY);
+    }
+  } catch {
+    // Ignore storage write errors
+  }
+}
 
 export default function App() {
   const [playerName, setPlayerName] = useState<string>(() => {
@@ -57,10 +86,10 @@ export default function App() {
   const wsRef = useRef<WebSocket | null>(null);
   const reconnectTimerRef = useRef<number | null>(null);
   const toastTimerRef = useRef<number | null>(null);
-  const sessionRef = useRef<{ code: string | null; playerId: string | null }>({
-    code: null,
-    playerId: null,
-  });
+  const sessionRef = useRef<{ code: string | null; playerId: string | null }>(
+    readStoredSession()
+  );
+  const lastPhaseRef = useRef<RoomSnapshot['phase'] | null>(null);
   const profileRef = useRef({ name: playerName, apronColor });
 
   useEffect(() => {
@@ -93,6 +122,10 @@ export default function App() {
     let closedByUnmount = false;
 
     const connect = () => {
+      if (reconnectTimerRef.current) {
+        window.clearTimeout(reconnectTimerRef.current);
+        reconnectTimerRef.current = null;
+      }
       const proto = window.location.protocol === 'https:' ? 'wss' : 'ws';
       const url = `${proto}://${window.location.host}/ws`;
       const ws = new WebSocket(url);
@@ -126,12 +159,22 @@ export default function App() {
 
         if (msg.type === 'room:joined') {
           sessionRef.current = { code: msg.code, playerId: msg.playerId };
+          writeStoredSession(msg.code, msg.playerId);
+          lastPhaseRef.current = msg.snapshot.phase;
           setPlayerId(msg.playerId);
           setSnapshot(msg.snapshot);
           setErrorText(null);
           const nextUrl = `${window.location.pathname}?room=${msg.code}`;
           window.history.replaceState(null, '', nextUrl);
         } else if (msg.type === 'room:state') {
+          if (
+            lastPhaseRef.current !== 'COUNTDOWN' &&
+            msg.snapshot.phase === 'COUNTDOWN'
+          ) {
+            setDraft(EMPTY_DRAFT);
+            setSelectedTicketId(null);
+          }
+          lastPhaseRef.current = msg.snapshot.phase;
           setSnapshot(msg.snapshot);
           // Auto-select first open ticket belonging to this player
           const myId = sessionRef.current.playerId;
@@ -145,6 +188,10 @@ export default function App() {
             });
           }
         } else if (msg.type === 'room:error') {
+          if (msg.message.toLowerCase().includes('not found')) {
+            sessionRef.current = { code: null, playerId: null };
+            writeStoredSession(null, null);
+          }
           setErrorText(msg.message);
           showToast(msg.message);
         } else if (msg.type === 'toast') {
@@ -233,12 +280,23 @@ export default function App() {
     cafeAudio.playWoodTap();
     sendMsg({ type: 'room:leave' });
     sessionRef.current = { code: null, playerId: null };
+    writeStoredSession(null, null);
+    lastPhaseRef.current = null;
     setSnapshot(null);
     setPlayerId(null);
     setDraft(EMPTY_DRAFT);
     setSelectedTicketId(null);
     window.history.replaceState(null, '', window.location.pathname);
   }, [sendMsg]);
+
+  useEffect(() => {
+    if (!menuOpen) return;
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') setMenuOpen(false);
+    };
+    window.addEventListener('keydown', onKey);
+    return () => window.removeEventListener('keydown', onKey);
+  }, [menuOpen]);
 
   const handleStartBrew = useCallback(
     (ticketId: string) => {
@@ -446,10 +504,20 @@ export default function App() {
                     sendMsg({ type: 'order:claim', customerId: cid })
                   }
                   onSelectTicket={(tid) => setSelectedTicketId(tid)}
+                  onServeTicket={handleServeTicket}
                 />
-                <p className="text-center text-xs text-[#F2E0C4]/80">
-                  Race rivals to claim queuing guests · Exact serves build combo streaks · Final 15s pay 2x points.
-                </p>
+                <div className="flex items-center justify-center gap-3 text-center text-xs text-[#F2E0C4]/80">
+                  <span>
+                    Race rivals to claim queuing guests · Exact serves build combo streaks · Final 15s pay 2x points.
+                  </span>
+                  <button
+                    type="button"
+                    onClick={() => setMenuOpen(true)}
+                    className="cursor-pointer underline underline-offset-2 hover:text-white md:hidden whitespace-nowrap"
+                  >
+                    Menu
+                  </button>
+                </div>
               </div>
 
               <MultiplayerBrewPanel

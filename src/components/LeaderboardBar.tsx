@@ -81,7 +81,7 @@ export function LeaderboardBar({
               </span>
               {p.streak >= 2 && (
                 <span className="font-semibold text-[#C47724]">
-                  x{Math.min(2, 1 + (p.streak - 1) * 0.25).toFixed(2).replace(/\.00$/, '')}
+                  x{Math.min(2, 1 + (p.streak - 1) * 0.25).toFixed(2).replace(/\.?0+$/, '')}
                 </span>
               )}
             </div>

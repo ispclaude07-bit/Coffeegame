@@ -99,6 +99,7 @@ interface RoomState {
   lastCustIdx: number;
   nextIdNum: number;
   emptySinceMs: number | null;
+  disconnectedAt: Map<string, number>;
 }
 
 const rooms = new Map<string, RoomState>();
@@ -165,7 +166,7 @@ function roomSnapshot(room: RoomState): RoomSnapshot {
     tickets: room.tickets
       .filter((t) => t.status !== 'SERVED')
       .map((t) => ({ ...t, mixIns: [...t.mixIns] })),
-    events: room.events.map((e) => ({ ...e })),
+    events: room.events.map((e) => ({ ...e, ageMs: Math.max(0, Date.now() - e.createdAt) })),
     hostId: room.hostId,
     showRecipeGuides: room.showRecipeGuides,
     serverTime: Date.now(),
@@ -426,6 +427,10 @@ function stepRoom(room: RoomState, dt: number): void {
         queueChanged = true;
       }
     } else if (c.state === 'DRINKING') {
+      // Finish walking to table seat smoothly while holding and sipping their cup
+      if (Math.hypot(c.target.x - c.pos.x, c.target.y - c.pos.y) > 0.8) {
+        c.pos = moveToward(c.pos, c.target, 26, dt);
+      }
       // Use patience as brief sip timer (repurposed to keep payload slim)
       c.patience -= dt * 20;
       if (c.patience <= 0) {
@@ -441,6 +446,7 @@ function stepRoom(room: RoomState, dt: number): void {
   room.customers = room.customers.filter(
     (c) => !(c.state === 'LEAVING' && Math.hypot(DOOR_POS.x - c.pos.x, DOOR_POS.y - c.pos.y) < 1.2)
   );
+  room.tickets = room.tickets.filter((t) => t.status !== 'SERVED');
   if (queueChanged) reassignQueue(room);
 
   // Check end of timed match
@@ -467,9 +473,13 @@ function detachSocket(ws: WebSocket, roomCode: string | null, playerId: string |
   const player = room.players.get(playerId);
   if (player) {
     player.connected = false;
+    if (!permanent) {
+      room.disconnectedAt.set(playerId, Date.now());
+    }
   }
 
   if (permanent) {
+    room.disconnectedAt.delete(playerId);
     // Release any tickets claimed by this departing player
     for (const t of room.tickets) {
       if (t.claimedByPlayerId === playerId && t.status !== 'SERVED') {
@@ -513,6 +523,26 @@ setInterval(() => {
     if (room.emptySinceMs && now - room.emptySinceMs > 5 * 60 * 1000) {
       rooms.delete(code);
       continue;
+    }
+    // Remove players who closed their tab in the lobby after a 12s reconnect grace period
+    if (room.phase === 'LOBBY') {
+      let pruned = false;
+      for (const [pid, disconnectedMs] of room.disconnectedAt.entries()) {
+        if (now - disconnectedMs > 12000) {
+          room.disconnectedAt.delete(pid);
+          room.players.delete(pid);
+          pruned = true;
+        }
+      }
+      if (pruned) {
+        const connected = [...room.players.values()].filter((p) => p.connected);
+        if (connected.length > 0 && !room.players.get(room.hostId)?.connected) {
+          const nextHost = connected[0];
+          for (const p of room.players.values()) p.isHost = p.id === nextHost.id;
+          room.hostId = nextHost.id;
+        }
+        broadcastState(room);
+      }
     }
     if (room.sockets.size > 0) {
       stepRoom(room, dt);
@@ -604,6 +634,7 @@ async function startServer() {
           lastCustIdx: -1,
           nextIdNum: 1,
           emptySinceMs: null,
+          disconnectedAt: new Map(),
         };
 
         rooms.set(code, room);
@@ -632,6 +663,7 @@ async function startServer() {
           const existing = room.players.get(msg.playerId)!;
           existing.connected = true;
           existing.name = sanitizeName(msg.name || existing.name);
+          room.disconnectedAt.delete(existing.id);
           room.sockets.set(existing.id, ws);
           room.emptySinceMs = null;
           activeRoomCode = code;
@@ -725,6 +757,11 @@ async function startServer() {
       }
 
       if (msg.type === 'room:start' && player.isHost && room.phase === 'LOBBY') {
+        // Drop any offline lobby ghosts before starting
+        for (const [pid] of room.disconnectedAt.entries()) {
+          room.disconnectedAt.delete(pid);
+          room.players.delete(pid);
+        }
         resetMatchState(room);
         broadcastState(room);
         return;
@@ -816,7 +853,14 @@ async function startServer() {
       }
 
       if (msg.type === 'brew:start') {
-        if (player.status === 'BREWING' || player.status === 'READY') return;
+        if (player.status === 'BREWING') {
+          send(ws, { type: 'toast', message: 'Finish brewing your current cup first!', tone: 'muted' });
+          return;
+        }
+        if (player.status === 'READY') {
+          send(ws, { type: 'toast', message: 'Serve your ready cup first!', tone: 'muted' });
+          return;
+        }
         const ticket = room.tickets.find(
           (t) =>
             t.id === msg.ticketId &&

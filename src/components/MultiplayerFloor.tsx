@@ -19,6 +19,7 @@ interface MultiplayerFloorProps {
   countdownSec: number;
   onClaimCustomer: (customerId: string) => void;
   onSelectTicket: (ticketId: string) => void;
+  onServeTicket: (ticketId: string) => void;
 }
 
 export function MultiplayerFloor({
@@ -32,6 +33,7 @@ export function MultiplayerFloor({
   countdownSec,
   onClaimCustomer,
   onSelectTicket,
+  onServeTicket,
 }: MultiplayerFloorProps) {
   const me = players.find((p) => p.id === myId) ?? null;
   const hasWaitingGuest = customers.some((c) => c.state === 'WAITING_ORDER');
@@ -94,7 +96,7 @@ export function MultiplayerFloor({
       />
 
       {/* Wooden Counter Bar */}
-      <div className="absolute inset-x-[7%] top-[27.5%] h-[8%] rounded-md border-2 border-[#4A2E1B] bg-gradient-to-b from-[#6F482D] to-[#52331E] shadow-[0_6px_14px_rgba(32,18,10,0.34)]">
+      <div className="absolute inset-x-[7%] top-[27.5%] z-20 h-[8%] rounded-md border-2 border-[#4A2E1B] bg-gradient-to-b from-[#6F482D] to-[#52331E] shadow-[0_6px_14px_rgba(32,18,10,0.34)]">
         <div
           className="absolute top-1 bottom-1 flex w-[16%] -translate-x-1/2 items-center justify-center rounded border border-[#E6CEAC]/40 bg-[#487355]/85 text-[10px] font-semibold text-[#F5F9F5]"
           style={{ left: '10.5%' }}
@@ -270,14 +272,18 @@ export function MultiplayerFloor({
         const ticket = c.ticketId ? tickets.find((t) => t.id === c.ticketId) : null;
         const isMyTicket = ticket?.claimedByPlayerId === myId;
 
+        const isReadyForMe = Boolean(isMyTicket && ticket?.status === 'READY');
+
         return (
           <MiniFigure
             key={c.id}
             name={c.appearance.name}
             labelSub={
-              ticket?.claimedByName
-                ? `${c.appearance.name} · ${ticket.claimedByName.slice(0, 6)}`
-                : c.appearance.name
+              isReadyForMe
+                ? `Serve ${c.appearance.name}!`
+                : ticket?.claimedByName
+                  ? `${c.appearance.name} · ${ticket.claimedByName.slice(0, 6)}`
+                  : c.appearance.name
             }
             x={c.pos.x}
             y={c.pos.y}
@@ -288,12 +294,13 @@ export function MultiplayerFloor({
             carryingColor={c.holdingDrinkColor}
             moodIcon={c.moodIcon}
             patiencePct={(c.patience / c.maxPatience) * 100}
-            highlighted={ticket?.id === selectedTicketId}
+            highlighted={ticket?.id === selectedTicketId || isReadyForMe}
             clickable={canClaim || Boolean(isMyTicket && ticket)}
             isMoving={moving}
             facing={c.facing}
             onClick={() => {
               if (canClaim) onClaimCustomer(c.id);
+              else if (isReadyForMe && ticket) onServeTicket(ticket.id);
               else if (isMyTicket && ticket) onSelectTicket(ticket.id);
             }}
           />
@@ -302,7 +309,10 @@ export function MultiplayerFloor({
 
       {/* Floating Score / Surge Popups */}
       {events.map((ev) => {
-        const ageSec = Math.max(0, (Date.now() - ev.createdAt) / 1000);
+        const ageSec =
+          typeof ev.ageMs === 'number'
+            ? ev.ageMs / 1000
+            : Math.max(0, (Date.now() - ev.createdAt) / 1000);
         return (
           <span
             key={ev.id}

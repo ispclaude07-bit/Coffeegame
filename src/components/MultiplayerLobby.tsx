@@ -378,6 +378,11 @@ export function MultiplayerLobby({
                 onChange={(e) =>
                   setJoinCode(e.target.value.toUpperCase().replace(/[^A-Z0-9]/g, ''))
                 }
+                onKeyDown={(e) => {
+                  if (e.key === 'Enter' && connected && joinCode.length === 4) {
+                    onJoinRoom(joinCode);
+                  }
+                }}
                 placeholder="ABCD"
                 className="w-28 rounded-xl border border-[#2D1E17]/15 bg-[#FFFDF9] px-3 py-2 text-center font-mono text-sm font-bold tracking-widest text-[#2D1E17] uppercase outline-none focus:border-[#C47724]"
               />

@@ -53,6 +53,7 @@ export function MultiplayerBrewPanel({
     null;
 
   const isBrewing = me?.status === 'BREWING';
+  const readyTicket = myTickets.find((t) => t.status === 'READY') ?? null;
   const isReady = activeTicket?.status === 'READY';
   const canClaimMore = myTickets.length < 2 && waitingGuestCount > 0;
   const evaluated = draft.base ? evaluateCup(draft) : null;
@@ -254,7 +255,7 @@ export function MultiplayerBrewPanel({
                       : 'border-[#2D1E17]/12 bg-[#FFFDF9] text-[#2D1E17] hover:bg-[#EDF3EE]'
                   }`}
                 >
-                  {m.name.replace('Whole ', 'Milk')}
+                  {m.name === 'Whole Milk' ? 'Milk' : m.name}
                 </button>
               );
             })}
@@ -266,11 +267,13 @@ export function MultiplayerBrewPanel({
           <div className="flex items-center gap-1 rounded-xl bg-[#EDE4D3] p-1">
             <button
               type="button"
+              disabled={isBrewing}
               onClick={() => {
+                if (isBrewing) return;
                 cafeAudio.playWoodTap();
                 onChangeDraft({ ...draft, temperature: 'hot' });
               }}
-              className={`inline-flex min-h-[32px] cursor-pointer items-center gap-1 rounded-lg px-3 py-1 text-xs font-semibold transition-colors whitespace-nowrap ${
+              className={`inline-flex min-h-[32px] cursor-pointer items-center gap-1 rounded-lg px-3 py-1 text-xs font-semibold transition-colors whitespace-nowrap disabled:cursor-not-allowed disabled:opacity-55 ${
                 draft.temperature === 'hot'
                   ? 'bg-[#FFFDF9] text-[#2D1E17] shadow-xs'
                   : 'text-[#6E5546] hover:text-[#2D1E17]'
@@ -281,11 +284,13 @@ export function MultiplayerBrewPanel({
             </button>
             <button
               type="button"
+              disabled={isBrewing}
               onClick={() => {
+                if (isBrewing) return;
                 cafeAudio.playWoodTap();
                 onChangeDraft({ ...draft, temperature: 'iced' });
               }}
-              className={`inline-flex min-h-[32px] cursor-pointer items-center gap-1 rounded-lg px-3 py-1 text-xs font-semibold transition-colors whitespace-nowrap ${
+              className={`inline-flex min-h-[32px] cursor-pointer items-center gap-1 rounded-lg px-3 py-1 text-xs font-semibold transition-colors whitespace-nowrap disabled:cursor-not-allowed disabled:opacity-55 ${
                 draft.temperature === 'iced'
                   ? 'bg-[#FFFDF9] text-[#2D1E17] shadow-xs'
                   : 'text-[#6E5546] hover:text-[#2D1E17]'
@@ -299,6 +304,7 @@ export function MultiplayerBrewPanel({
           <button
             type="button"
             onClick={() => {
+              if (isBrewing) return;
               cafeAudio.playWoodTap();
               onChangeDraft({
                 base: null,
@@ -307,8 +313,8 @@ export function MultiplayerBrewPanel({
                 latteArt: 'heart',
               });
             }}
-            disabled={!draft.base && draft.mixIns.length === 0}
-            className="inline-flex min-h-[32px] cursor-pointer items-center gap-1 rounded-lg px-2.5 py-1 text-xs font-medium text-[#6E5546] hover:bg-[#EDE4D3] hover:text-[#2D1E17] disabled:opacity-40 whitespace-nowrap"
+            disabled={isBrewing || (!draft.base && draft.mixIns.length === 0)}
+            className="inline-flex min-h-[32px] cursor-pointer items-center gap-1 rounded-lg px-2.5 py-1 text-xs font-medium text-[#6E5546] hover:bg-[#EDE4D3] hover:text-[#2D1E17] disabled:cursor-not-allowed disabled:opacity-40 whitespace-nowrap"
           >
             <RotateCcw className="h-3 w-3" aria-hidden="true" />
             Clear
@@ -326,6 +332,15 @@ export function MultiplayerBrewPanel({
           >
             <CheckCircle2 className="h-4 w-4" aria-hidden="true" />
             Serve to {activeTicket.customerName}
+          </button>
+        ) : readyTicket ? (
+          <button
+            type="button"
+            onClick={() => onServeTicket(readyTicket.id)}
+            className="flex min-h-[46px] w-full cursor-pointer items-center justify-center gap-2 rounded-xl bg-[#487355] px-5 py-2.5 text-sm font-semibold text-[#F7FBF8] shadow-sm transition-all hover:bg-[#3A5F46] active:scale-[0.98]"
+          >
+            <CheckCircle2 className="h-4 w-4" aria-hidden="true" />
+            Serve {readyTicket.customerName} First
           </button>
         ) : isBrewing ? (
           <div className="relative flex min-h-[46px] w-full items-center justify-center overflow-hidden rounded-xl bg-[#EDE4D3] text-sm font-semibold text-[#2D1E17]">

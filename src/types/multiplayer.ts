@@ -72,6 +72,7 @@ export interface MpFloatingEvent {
   text: string;
   tone: 'gold' | 'sage' | 'muted' | 'rush';
   createdAt: number;
+  ageMs?: number;
 }
 
 export interface RoomSnapshot {
