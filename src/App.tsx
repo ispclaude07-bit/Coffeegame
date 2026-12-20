@@ -127,7 +127,8 @@ export default function App() {
         reconnectTimerRef.current = null;
       }
       const proto = window.location.protocol === 'https:' ? 'wss' : 'ws';
-      const url = `${proto}://${window.location.host}/ws`;
+      const wsPath = import.meta.env.PROD ? '/api/ws' : '/ws';
+      const url = `${proto}://${window.location.host}${wsPath}`;
       const ws = new WebSocket(url);
       wsRef.current = ws;
 
