@@ -16,8 +16,7 @@ import {
 } from './types/multiplayer';
 import { cafeAudio } from './utils/audio';
 
-const CAFE_BACKDROP_URL =
-  '/src/assets/images/cafe_sunlit_backdrop_1797758069951.jpg';
+const CAFE_BACKDROP_URL = `${import.meta.env.BASE_URL}src/assets/images/cafe_sunlit_backdrop_1797758069951.jpg`;
 
 const EMPTY_DRAFT: CupDraft = {
   base: null,
@@ -127,8 +126,12 @@ export default function App() {
         reconnectTimerRef.current = null;
       }
       const proto = window.location.protocol === 'https:' ? 'wss' : 'ws';
+      // VITE_SERVER_URL is set when the page is hosted apart from the game server (GitHub Pages).
+      const server = import.meta.env.VITE_SERVER_URL;
       const wsPath = import.meta.env.PROD ? '/api/ws' : '/ws';
-      const url = `${proto}://${window.location.host}${wsPath}`;
+      const url = server
+        ? `${server.replace(/^http/, 'ws')}/ws`
+        : `${proto}://${window.location.host}${wsPath}`;
       const ws = new WebSocket(url);
       wsRef.current = ws;
 

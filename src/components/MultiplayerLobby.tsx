@@ -77,7 +77,7 @@ export function MultiplayerLobby({
     let active = true;
     const loadRooms = async () => {
       try {
-        const res = await fetch('/api/rooms');
+        const res = await fetch(`${import.meta.env.VITE_SERVER_URL ?? ''}/api/rooms`);
         if (!res.ok) return;
         const data = (await res.json()) as { rooms?: OpenRoomSummary[] };
         if (active && Array.isArray(data.rooms)) {

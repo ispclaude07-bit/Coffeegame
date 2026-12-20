@@ -560,6 +560,7 @@ export async function createHttpServer() {
   });
 
   app.get('/api/rooms', (_req, res) => {
+    res.set('Access-Control-Allow-Origin', '*'); // read by the GitHub Pages copy of the client
     const openRooms = [...rooms.values()]
       .filter((r) => r.phase === 'LOBBY' && r.players.size < MAX_PLAYERS_PER_ROOM)
       .map((r) => ({
