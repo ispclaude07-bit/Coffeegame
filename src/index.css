@@ -1,0 +1,148 @@
+@import "tailwindcss";
+
+@theme {
+  --font-display: "Fraunces", Georgia, serif;
+  --font-sans: "DM Sans", ui-sans-serif, system-ui, sans-serif;
+
+  --color-walnut: #2b1b12;
+  --color-cedar: #4a3121;
+  --color-oak: #6b4730;
+  --color-linen: #f7f2e8;
+  --color-linen-deep: #ede4d3;
+  --color-ink: #2d1e17;
+  --color-ink-muted: #6e5546;
+  --color-amber-brew: #c47724;
+  --color-amber-hover: #a9631a;
+  --color-sage: #487355;
+  --color-sage-soft: #e6efe8;
+}
+
+@layer base {
+  html,
+  body,
+  #root {
+    min-height: 100%;
+    font-family: var(--font-sans);
+  }
+
+  h1,
+  h2,
+  h3,
+  .font-display {
+    font-family: var(--font-display);
+  }
+}
+
+@keyframes floatMote {
+  0%,
+  100% {
+    transform: translate3d(0, 0, 0);
+    opacity: 0.25;
+  }
+  50% {
+    transform: translate3d(14px, -22px, 0);
+    opacity: 0.7;
+  }
+}
+
+@keyframes steamRise {
+  0% {
+    transform: translateY(8px) scaleX(0.95);
+    opacity: 0;
+  }
+  30% {
+    opacity: 0.55;
+  }
+  100% {
+    transform: translateY(-28px) scaleX(1.15);
+    opacity: 0;
+  }
+}
+
+@keyframes fadeUp {
+  from {
+    opacity: 0;
+    transform: translateY(10px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+@keyframes gentleSlide {
+  from {
+    opacity: 0;
+    transform: translateX(-18px) scale(0.98);
+  }
+  to {
+    opacity: 1;
+    transform: translateX(0) scale(1);
+  }
+}
+
+@keyframes cupServe {
+  0% {
+    transform: translateX(0) scale(1);
+    opacity: 1;
+  }
+  45% {
+    transform: translateX(-36px) translateY(-10px) scale(1.06);
+    opacity: 1;
+  }
+  100% {
+    transform: translateX(-12px) translateY(-4px) scale(1);
+    opacity: 1;
+  }
+}
+
+@keyframes toastPop {
+  0% {
+    opacity: 0;
+    transform: translateY(-12px);
+  }
+  12%,
+  86% {
+    opacity: 1;
+    transform: translateY(0);
+  }
+  100% {
+    opacity: 0;
+    transform: translateY(-8px);
+  }
+}
+
+.animate-mote {
+  animation: floatMote 9s ease-in-out infinite;
+}
+
+.animate-steam {
+  animation: steamRise 2.8s ease-out infinite;
+}
+
+.animate-fade-up {
+  animation: fadeUp 0.22s cubic-bezier(0.16, 1, 0.3, 1) forwards;
+}
+
+.animate-gentle-slide {
+  animation: gentleSlide 0.24s cubic-bezier(0.16, 1, 0.3, 1) forwards;
+}
+
+.animate-cup-serve {
+  animation: cupServe 0.6s cubic-bezier(0.16, 1, 0.3, 1) forwards;
+}
+
+.animate-toast {
+  animation: toastPop 3.4s cubic-bezier(0.16, 1, 0.3, 1) forwards;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .animate-mote,
+  .animate-steam,
+  .animate-fade-up,
+  .animate-gentle-slide,
+  .animate-cup-serve,
+  .animate-toast {
+    animation: none !important;
+  }
+}

@@ -1,0 +1,6 @@
+{
+  "name": "Sunlit Counter",
+  "description": "A cozy narrative coffee shop game where you craft mood-matched drinks and uncover interconnected stories inside a warm sunlit wooden café.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}
