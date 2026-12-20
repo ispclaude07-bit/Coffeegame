@@ -551,7 +551,7 @@ setInterval(() => {
   }
 }, TICK_MS);
 
-async function startServer() {
+export async function createHttpServer() {
   const app = express();
   app.use(express.json());
 
@@ -571,7 +571,7 @@ async function startServer() {
   });
 
   const server = http.createServer(app);
-  const wss = new WebSocketServer({ server, path: '/ws' });
+  const wss = new WebSocketServer({ server, path: process.env.VERCEL ? '/api/ws' : '/ws' });
 
   wss.on('connection', (ws: WebSocket) => {
     let activeRoomCode: string | null = null;
@@ -996,12 +996,19 @@ async function startServer() {
     }
   }
 
-  server.listen(PORT, '0.0.0.0', () => {
-    console.log(`Sunlit Counter multiplayer server listening on http://localhost:${PORT}`);
-  });
+  // Vercel exports this HTTP server from api/ws.ts so the WebSocket upgrade
+  // is handled by a Function. Local development keeps the standalone listener.
+  if (!process.env.VERCEL) {
+    server.listen(PORT, '0.0.0.0', () => {
+      console.log(`Sunlit Counter multiplayer server listening on http://localhost:${PORT}`);
+    });
+  }
+  return server;
 }
 
-startServer().catch((err) => {
-  console.error('Failed to start server:', err);
-  process.exit(1);
-});
+if (!process.env.VERCEL) {
+  createHttpServer().catch((err) => {
+    console.error('Failed to start server:', err);
+    process.exit(1);
+  });
+}
